@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101014">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ashen Bell">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>ASHEN BELL — Pixel Soulslike Prototype</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#101014; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; touch-action:none; }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at center,#242128 0%,#101014 72%); }
+  canvas { display:block; width:min(100vw, 177.78vh); height:min(56.25vw, 100vh); image-rendering:pixelated; image-rendering:crisp-edges; background:#17171c; box-shadow:0 0 40px #000a; }
+  #hud { position:fixed; inset:0; pointer-events:none; color:#eee4d2; text-shadow:2px 2px #17131a; }
+  .top { position:absolute; top:max(10px,env(safe-area-inset-top)); left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .brand { font-size:clamp(10px,2.2vw,15px); letter-spacing:2px; color:#e8d7b5; }
+  .bars { width:min(43vw,250px); display:grid; gap:5px; }
+  .bar { height:9px; border:2px solid #d2c4ad; background:#242129; box-shadow:2px 2px #09090c; }
+  .fill { height:100%; width:100%; transition:width .08s linear; }
+  #hp { background:#a53e43; } #st { background:#b8a45c; } #flask { background:#6c9b91; }
+  #bossHud { position:absolute; top:12%; left:50%; transform:translateX(-50%); width:min(54vw,340px); text-align:center; display:none; }
+  #bossHud .bar { height:12px; }
+  #bossName { font-size:clamp(9px,2vw,13px); letter-spacing:2px; margin-bottom:5px; color:#d9c5a3; }
+  #bossHp { background:#a84a36; }
+  #hint { position:absolute; top:24%; left:50%; transform:translateX(-50%); text-align:center; font-size:clamp(9px,2vw,13px); color:#d9cbb5; width:80%; }
+  #controls { position:fixed; inset:0; pointer-events:none; }
+  #stickZone { position:absolute; left:4vw; bottom:max(22px,env(safe-area-inset-bottom)); width:clamp(108px,26vw,150px); height:clamp(108px,26vw,150px); border-radius:50%; background:#d9d1c1;
+    background:radial-gradient(circle,#aaa09230 0 28%,#aaa09218 29% 68%,#aaa09230 69%); border:2px solid #d9d1c144; pointer-events:auto; touch-action:none; }
+  #stick { position:absolute; width:42%; height:42%; left:29%; top:29%; border-radius:50%; background:#c9bba1a8; border:2px solid #e6d8c066; box-shadow:0 3px 10px #0008; }
+  .actions { position:absolute; right:4vw; bottom:max(24px,env(safe-area-inset-bottom)); display:grid; grid-template-columns:repeat(2,clamp(54px,13vw,76px)); grid-template-rows:repeat(2,clamp(54px,13vw,76px)); gap:9px; pointer-events:auto; }
+  .btn { border:2px solid #d7c7a677; border-radius:50%; background:#29252bcc; color:#f0e4d0; font: bold clamp(9px,2vw,12px) ui-monospace,monospace; box-shadow:0 4px 0 #0a090c, inset 0 0 14px #d7c7a611; touch-action:none; }
+  .btn:active { transform:translateY(3px); box-shadow:0 1px 0 #0a090c; background:#655044dd; }
+  #attack { grid-column:2; grid-row:1; background:#613c39dd; }
+  #dodge { grid-column:1; grid-row:2; }
+  #heal { grid-column:2; grid-row:2; background:#31544ddd; }
+  #parry { grid-column:1; grid-row:1; }
+  #toast { position:absolute; bottom:34%; left:50%; transform:translateX(-50%); text-align:center; width:90%; color:#e9d7b5; font-size:clamp(10px,2.5vw,15px); letter-spacing:1px; opacity:0; transition:opacity .2s; }
+  #overlay { position:fixed; z-index:10; inset:0; display:flex; align-items:center; justify-content:center; background:#09090ddd; color:#eee4d2; text-align:center; padding:24px; }
+  #panel { max-width:440px; border:1px solid #a28c6a66; background:#1c1a20; padding:24px; box-shadow:0 12px 50px #000; }
+  h1 { margin:0 0 8px; font-size:clamp(22px,6vw,36px); letter-spacing:5px; color:#d8c29c; }
+  p { line-height:1.55; color:#c4b9a7; font-size:13px; }
+  #start { position:relative; z-index:11; touch-action:manipulation; cursor:pointer; margin-top:12px; padding:13px 24px; border:1px solid #d0b98e; color:#f0dfbf; background:#4b3834; font:bold 13px ui-monospace,monospace; letter-spacing:2px; }
+  .small { font-size:10px; color:#918777; }
+  @media (hover:hover) and (pointer:fine) { #controls { opacity:.82; } }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="480" height="270" aria-label="Ashen Bell game"></canvas></div>
+<div id="hud">
+  <div class="top">
+    <div><div class="brand">ASHEN BELL</div><div class="small">THE SUNKEN CHAPEL</div></div>
+    <div class="bars">
+      <div class="bar"><div class="fill" id="hp"></div></div>
+      <div class="bar"><div class="fill" id="st"></div></div>
+      <div class="bar"><div class="fill" id="flask"></div></div>
+    </div>
+  </div>
+  <div id="bossHud"><div id="bossName">THE BELL WARDEN</div><div class="bar"><div class="fill" id="bossHp"></div></div></div>
+  <div id="hint">Find the chapel gate. The Warden waits beyond.</div>
+  <div id="toast"></div>
+</div>
+<div id="controls">
+  <div id="stickZone"><div id="stick"></div></div>
+  <div class="actions">
+    <button class="btn" id="parry">PARRY</button><button class="btn" id="attack">STRIKE</button>
+    <button class="btn" id="dodge">DODGE</button><button class="btn" id="heal">FLASK</button>
+  </div>
+</div>
+<div id="overlay"><div id="panel">
+  <h1>ASHEN BELL</h1>
+  <div class="brand">A PIXEL SOULSLIKE PROTOTYPE</div>
+  <p>A fallen chapel. A bell that should not ring. One last ember in your flask.</p>
+  <p><b>Move</b> with the left stick. <b>Strike</b> to attack, <b>Dodge</b> through danger, <b>Parry</b> just before a hit, and <b>Flask</b> to recover.</p>
+  <button id="start">ENTER THE CHAPEL</button>
+  <p class="small">Prototype build 0.1 · Touch controls · Landscape recommended</p>
+</div></div>
+<script>
+(() => {
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+ctx.imageSmoothingEnabled=false;
+const W=480,H=270, mapW=1040;
+const ui={hp:document.getElementById('hp'),st:document.getElementById('st'),flask:document.getElementById('flask'),boss:document.getElementById('bossHud'),bossHp:document.getElementById('bossHp'),hint:document.getElementById('hint'),toast:document.getElementById('toast'),overlay:document.getElementById('overlay')};
+let running=false, last=0, camera=0, toastTimer=0, bossAwake=false, dead=false, won=false;
+const player={x:70,y:185,r:7,hp:100,maxHp:100,st:100,maxSt:100,flasks:3,face:1,attack:0,dodge:0,iframes:0,parry:0,parryCd:0,hitCd:0,anim:0};
+const enemies=[
+ {x:260,y:184,hp:48,max:48,r:8,face:-1,wind:0,attack:0,cd:0.8,dead:false,type:'husk'},
+ {x:425,y:145,hp:58,max:58,r:9,face:-1,wind:0,attack:0,cd:1.4,dead:false,type:'husk'},
+ {x:585,y:186,hp:68,max:68,r:10,face:-1,wind:0,attack:0,cd:1.3,dead:false,type:'knight'}
+];
+const boss={x:895,y:166,hp:220,max:220,r:16,face:-1,wind:0,attack:0,cd:1.1,dead:false};
+let stick={x:0,y:0,id:null}, keys={};
+function toast(s){ui.toast.textContent=s;ui.toast.style.opacity=1;toastTimer=1.8;}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
+function barUpdate(){ui.hp.style.width=(player.hp/player.maxHp*100)+'%';ui.st.style.width=(player.st/player.maxSt*100)+'%';ui.flask.style.width=(player.flasks/3*100)+'%';ui.bossHp.style.width=(boss.hp/boss.max*100)+'%';}
+function start(){running=true;ui.overlay.style.display='none';toast('THE ASH REMEMBERS');}
+const startButton=document.getElementById('start');
+startButton.addEventListener('pointerdown',e=>{e.preventDefault();start();},{passive:false});
+startButton.addEventListener('click',e=>{e.preventDefault();start();});
+function reset(){player.x=70;player.y=185;player.hp=100;player.st=100;player.flasks=3;player.attack=player.dodge=player.iframes=player.parry=player.parryCd=0;enemies.forEach((e,i)=>{e.hp=e.max;e.dead=false;e.x=[260,425,585][i];e.cd=1+i*.3;e.wind=e.attack=0;});boss.hp=boss.max;boss.dead=false;bossAwake=false;dead=won=false;ui.boss.style.display='none';ui.hint.textContent='Find the chapel gate. The Warden waits beyond.';running=false;ui.overlay.style.display='flex';document.querySelector('#panel h1').textContent='ASHEN BELL';document.querySelector('#start').textContent='RISE AGAIN';}
+function attack(){if(!running||dead||won||player.attack>0||player.dodge>0||player.st<18)return;player.st-=18;player.attack=.25;player.hitCd=0;toast('');}
+function dodge(){if(!running||dead||won||player.dodge>0||player.st<24)return;player.st-=24;player.dodge=.34;player.iframes=.28;}
+function parry(){if(!running||dead||won||player.parryCd>0||player.st<12)return;player.st-=12;player.parry=.20;player.parryCd=.55;}
+function heal(){if(!running||dead||won||player.flasks<=0||player.hp>=player.maxHp)return;player.flasks--;player.hp=Math.min(100,player.hp+42);toast('EMBER RESTORED');}
+[['attack',attack],['dodge',dodge],['parry',parry],['heal',heal]].forEach(([id,fn])=>{let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn();});});
+const zone=document.getElementById('stickZone'), knob=document.getElementById('stick');
+function stickMove(e){const r=zone.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),max=r.width*.31;if(len>max){dx=dx/len*max;dy=dy/len*max;}stick.x=dx/max;stick.y=dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`;}
+zone.addEventListener('pointerdown',e=>{e.preventDefault();stick.id=e.pointerId;zone.setPointerCapture(e.pointerId);stickMove(e);});
+zone.addEventListener('pointermove',e=>{if(stick.id===e.pointerId)stickMove(e);});
+function releaseStick(e){if(stick.id===e.pointerId){stick.id=null;stick.x=stick.y=0;knob.style.transform='translate(0,0)';}}
+zone.addEventListener('pointerup',releaseStick);zone.addEventListener('pointercancel',releaseStick);
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.repeat)return;if(e.key===' '||e.key==='j')attack();if(e.key==='k')dodge();if(e.key==='l')parry();if(e.key==='h')heal();});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function playerDamage(d){if(player.iframes>0)return;if(player.parry>0){player.parry=0;toast('PERFECT PARRY');player.st=Math.min(100,player.st+22);return 'parry';}player.hp-=d;player.iframes=.65;toast('');if(player.hp<=0){player.hp=0;dead=true;setTimeout(()=>endScreen(false),450);}return 'hit';}
+function endScreen(victory){running=false;won=victory;ui.overlay.style.display='flex';document.querySelector('#panel h1').textContent=victory?'THE BELL IS SILENT':'YOU HAVE FALLEN';document.querySelector('#panel .brand').textContent=victory?'THE CHAPEL REMEMBERS':'THE ASH TAKES ALL';document.querySelector('#panel p').textContent=victory?'The Warden has fallen. For one quiet moment, the world is still.':'Your ember gutters out. The chapel is unchanged.';document.querySelector('#start').textContent='TRY AGAIN';document.getElementById('start').onclick=()=>{reset();document.getElementById('start').onclick=null;};}
+function enemyLogic(e,dt,isBoss=false){
+ if(e.dead)return;let dx=player.x-e.x,dy=player.y-e.y,dist=Math.hypot(dx,dy);e.face=dx<0?-1:1;e.cd-=dt;
+ const range=isBoss?33:25;
+ if(dist<190 && e.wind<=0 && e.attack<=0 && e.cd<=0){e.wind=isBoss?.62:.48;e.cd=isBoss?1.65:1.35;}
+ if(e.wind>0){e.wind-=dt;if(e.wind<=0){e.attack=.22;e.didHit=false;}}
+ else if(e.attack>0){e.attack-=dt;if(!e.didHit && dist<range && Math.abs(dy)<22){e.didHit=true;let result=playerDamage(isBoss?24:16);if(result==='parry'){e.attack=0;e.wind=0;if(isBoss)e.hp-=28;else e.hp-=22;}}}
+ else if(dist>range-3 && dist<210){e.x+=Math.sign(dx)*((isBoss?23:17)*dt);e.y+=Math.sign(dy)*((isBoss?12:9)*dt);}
+ e.y=clamp(e.y,112,215);
+}
+function update(dt){
+ if(!running)return;
+ player.anim+=dt;player.attack=Math.max(0,player.attack-dt);player.dodge=Math.max(0,player.dodge-dt);player.iframes=Math.max(0,player.iframes-dt);player.parry=Math.max(0,player.parry-dt);player.parryCd=Math.max(0,player.parryCd-dt);
+ let ix=stick.x+(keys.d?1:0)-(keys.a?1:0),iy=stick.y+(keys.s?1:0)-(keys.w?1:0),len=Math.hypot(ix,iy);if(len>1){ix/=len;iy/=len;}
+ if(ix)player.face=ix<0?-1:1;
+ if(player.dodge>0){player.x+=player.face*190*dt;player.y+=iy*90*dt;}
+ else if(player.attack<=0){player.x+=ix*88*dt;player.y+=iy*66*dt;}
+ player.x=clamp(player.x,18,mapW-20);player.y=clamp(player.y,112,220);
+ player.st=Math.min(100,player.st+(player.dodge>0||player.attack>0?4:22)*dt);
+ if(player.attack>0 && player.hitCd<=0){let targets=[...enemies,boss];for(const e of targets){if(e.dead)continue;let dx=e.x-player.x,dy=e.y-player.y;if(Math.abs(dx)<28&&Math.abs(dy)<19&&dx*player.face>-7){e.hp-=e===boss?23:32;e.hitFlash=.12;player.hitCd=.25;if(e.hp<=0){e.dead=true;if(e===boss){toast('THE BELL IS SILENT');setTimeout(()=>endScreen(true),800);}else toast('HUSK SLAIN');}break;}}}
+ player.hitCd=Math.max(0,player.hitCd-dt);
+ enemies.forEach(e=>enemyLogic(e,dt));
+ if(player.x>760&&!bossAwake){bossAwake=true;ui.boss.style.display='block';ui.hint.textContent='THE BELL WARDEN';toast('THE WARDEN STIRS');}
+ if(bossAwake&&!boss.dead)enemyLogic(boss,dt,true);
+ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)ui.toast.style.opacity=0;}
+ camera=clamp(player.x-W*.42,0,mapW-W);barUpdate();
+}
+function drawFloor(){
+ rect(0,0,W,H,'#17171d');
+ for(let y=102;y<245;y+=12){rect(0,y,W,1,'#27252b');}
+ for(let x=-(camera%48);x<W;x+=48){rect(x,105,1,140,'#29262d');}
+ // stone tiles and cracks
+ for(let x=-(camera%96);x<W;x+=96){rect(x,132,1,110,'#302b31');rect(x+25,171,9,1,'#302b31');rect(x+67,215,13,1,'#302b31');}
+ rect(0,244,W,26,'#0c0c11');
+ // distant arches
+ for(let wx=100;wx<mapW;wx+=190){let x=wx-camera;rect(x,53,42,55,'#242129');rect(x+5,58,32,48,'#17171d');rect(x-4,104,50,5,'#353039');}
+ // broken pillars
+ for(let wx of [150,350,520,700,970]){let x=wx-camera;rect(x,75,12,48,'#3c3539');rect(x-3,72,18,5,'#51464a');rect(x+2,86,3,31,'#29252c');}
+}
+function drawActor(x,y,face,color,kind='player',flash=false){
+ ctx.save();ctx.translate(Math.round(x-camera),Math.round(y));ctx.scale(face,1);
+ // shadow
+ ctx.fillStyle='#08080b99';ctx.fillRect(-10,7,20,4);
+ if(kind==='player'){
+  rect(-5,-13,10,14,flash?'#fff':'#55545e');rect(-4,-19,8,8,'#b3a58e');rect(-3,-17,6,4,'#2b2529');
+  rect(-7,-10,3,8,'#393943');rect(4,-10,3,8,'#393943');rect(-5,1,4,7,'#292932');rect(1,1,4,7,'#292932');
+  rect(5,-9,15,2,'#a8a29b');rect(17,-10,3,4,'#d1c5a7');
+  rect(-7,-20,9,2,'#8c413e');
+ } else {
+  let big=kind==='boss',s=big?1.65:1;
+  ctx.scale(s, s);
+  rect(-7,-13,14,16,flash?'#fff':color);rect(-5,-20,10,8,'#8b7770');rect(-4,-18,8,3,'#211d24');
+  rect(-9,-10,4,10,'#343039');rect(5,-10,4,10,'#343039');rect(-6,2,5,6,'#24232a');rect(1,2,5,6,'#24232a');
+  if(big){rect(-12,-22,24,4,'#51434a');rect(-10,-27,4,7,'#78645c');rect(6,-27,4,7,'#78645c');rect(6,-7,18,3,'#b7a17a');}
+  else rect(6,-9,12,2,'#b9a17b');
+ }
+ ctx.restore();
+}
+function draw(){
+ drawFloor();
+ // gate / boss chamber
+ let gx=820-camera;rect(gx,68,5,174,'#6b5b55');rect(gx+5,68,5,174,'#40363a');rect(gx-8,65,28,5,'#8b7566');
+ // gravestone checkpoint
+ let cp=55-camera;rect(cp,190,12,24,'#716a69');rect(cp-3,186,18,5,'#a3947f');rect(cp+4,180,4,10,'#d1b779');
+ // candle pools
+ for(let wx of [205,490,745,930]){let x=wx-camera;rect(x,226,4,10,'#8b6748');rect(x+1,219,2,7,'#f0c778');}
+ enemies.forEach(e=>{if(e.dead)return;drawActor(e.x,e.y,e.face,e.type==='knight'?'#55515a':'#665b58','enemy',e.hitFlash>0);if(e.hitFlash>0)e.hitFlash-=.016;});
+ if(bossAwake&&!boss.dead){drawActor(boss.x,boss.y,boss.face,'#51434a','boss',boss.hitFlash>0);if(boss.hitFlash>0)boss.hitFlash-=.016;}
+ drawActor(player.x,player.y,player.face,'#55545e','player',player.iframes>0&&Math.floor(player.anim*20)%2===0);
+ // attack slash
+ if(player.attack>0){ctx.fillStyle='#e5d4ad';ctx.fillRect(Math.round(player.x-camera+player.face*10- (player.face<0?14:0)),Math.round(player.y-12),14,3);ctx.fillRect(Math.round(player.x-camera+player.face*18-(player.face<0?12:0)),Math.round(player.y-9),3,9);}
+ // vignette-ish top/bottom
+ rect(0,0,W,5,'#09090d');rect(0,H-4,W,4,'#09090d');
+}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+// Installable/offline PWA support (requires HTTPS hosting).
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+})();
+</script>
+</body>
+</html>
